@@ -129,13 +129,43 @@
       UI.add(msg, 'note'); UI.setState('ready'); this.busy = false;
       if (err === 'unsupported') this.demo = true;                         // next tap runs a demo phrase
     },
-    handle(text) {
-      UI.add(text, 'user'); this.log('user', text); UI.setState('thinking');
-      setTimeout(() => {                                                   // simulated thinking time
-        const r = Brain.reply(text); this.nova(r.say);
-        r.action ? this.askApproval(r.action) : (UI.setState('ready'), this.busy = false);
-      }, 900);
-    },
+    
+async handle(text) {
+  UI.add(text, 'user');
+  this.log('user', text);
+  UI.setState('thinking');
+
+  try {
+    const response = await fetch(
+      'https://nova-api.harman21bawa.workers.dev/chat',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: text
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error('Backend request failed');
+    }
+
+    const data = await response.json();
+
+    this.nova(data.reply || 'I received an empty response.');
+
+  } catch (error) {
+    console.error('NOVA API Error:', error);
+    this.nova('I could not connect to my backend. Please try again.');
+  } finally {
+    UI.setState('ready');
+    this.busy = false;
+  }
+},
+     
     askApproval(a) {
       UI.setState('waiting');
       const card = document.createElement('div'); card.className = 'approval';
